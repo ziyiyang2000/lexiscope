@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Lexiscope — an interactive microscope for large language model internals: byte-level BPE tokenization with animated merges, token embeddings, causal attention maps and next-token probabilities of a small GPT trained from scratch."
+    />
+    <meta name="theme-color" content="#05070f" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <title>Lexiscope · LLM Tokenizer & Attention Microscope</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img src="./favicon.svg" alt="" class="logo" width="34" height="34" />
+        <div>
+          <div class="brand-name">LEXISCOPE</div>
+          <div class="brand-sub" data-i18n="tagline">LLM Tokenizer &amp; Attention Microscope</div>
+        </div>
+      </div>
+      <nav class="tabs" id="tabs">
+        <button class="tab active" data-tab="tokenizer" data-i18n="tabTokenizer">Tokenizer</button>
+        <button class="tab" data-tab="model" data-i18n="tabModel">Model internals</button>
+        <button class="tab" data-tab="generate" data-i18n="tabGenerate">Generation</button>
+      </nav>
+      <div class="status-pill" id="status" data-i18n="loading">loading model…</div>
+      <div class="top-actions">
+        <a class="btn ghost" href="https://github.com/ziyiyang2000/lexiscope" target="_blank" rel="noopener">GitHub</a>
+        <button id="lang" class="btn ghost">中文</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ===================== TOKENIZER ===================== -->
+      <section class="view" id="view-tokenizer">
+        <div class="grid tokenizer-grid">
+          <section class="card input-card">
+            <div class="card-head">
+              <h2 data-i18n="inputText">Input text</h2>
+              <div class="chips" id="examples"></div>
+            </div>
+            <textarea id="text" spellcheck="false" rows="5"></textarea>
+            <div class="row">
+              <label class="field inline"
+                ><span data-i18n="compare">Compare with</span>
+                <select id="compare">
+                  <option value="bytes" data-i18n="utf8Bytes">UTF-8 bytes</option>
+                  <option value="chars" data-i18n="characters">Characters</option>
+                </select></label
+              >
+            </div>
+            <div class="stats" id="tok-stats"></div>
+          </section>
+
+          <section class="card tokens-card">
+            <div class="card-head">
+              <h2 data-i18n="tokens">Tokens</h2>
+              <div class="legend-inline">
+                <span data-i18n="tokenHint"
+                  >Each chip is one token; Ġ marks a leading space. Click a chip to inspect it.</span
+                >
+              </div>
+            </div>
+            <div id="token-strip" class="token-strip"></div>
+            <div id="token-detail" class="detail"></div>
+            <h3 data-i18n="tokenIds">Token IDs</h3>
+            <pre id="token-ids" class="ids"></pre>
+          </section>
+
+          <section class="card merge-card">
+            <div class="card-head">
+              <h2 data-i18n="mergeReplay">BPE merge replay</h2>
+              <div class="row tight">
+                <button id="merge-prev" class="btn small">◀</button>
+                <button id="merge-play" class="btn small" data-i18n="play">Play</button>
+                <button id="merge-next" class="btn small">▶</button>
+              </div>
+            </div>
+            <div class="row">
+              <label class="field inline"
+                ><span data-i18n="chunk">Pre-token</span>
+                <select id="chunk-select"></select
+              ></label>
+              <span class="hint inline" id="merge-step-label"></span>
+            </div>
+            <input id="merge-slider" type="range" min="0" max="0" value="0" />
+            <div id="merge-view" class="merge-view"></div>
+            <div class="hint" data-i18n="mergeHint">
+              BPE starts from raw UTF-8 bytes and repeatedly merges the adjacent pair whose merge was learned earliest,
+              until no learned merge applies.
+            </div>
+          </section>
+
+          <section class="card trainer-card">
+            <div class="card-head">
+              <h2 data-i18n="trainTokenizer">Train your own BPE tokenizer</h2>
+              <button id="train-bpe" class="btn primary small" data-i18n="trainBtn">Train</button>
+            </div>
+            <textarea id="train-corpus" spellcheck="false" rows="5"></textarea>
+            <label class="field slider"
+              ><span data-i18n="vocabTarget">Vocabulary size</span
+              ><input id="vocab-target" type="range" min="280" max="2048" step="8" value="768" /><output
+                id="vocab-target-val"
+                >768</output
+              ></label
+            >
+            <div class="row">
+              <button id="use-trained" class="btn small" data-i18n="useTrained">Use trained tokenizer</button>
+              <button id="use-bundled" class="btn small" data-i18n="useBundled">Use bundled tokenizer</button>
+              <button id="export-bpe" class="btn small" data-i18n="exportMerges">Export merges</button>
+            </div>
+            <div class="hint" id="train-msg"></div>
+            <canvas id="merge-curve" height="150"></canvas>
+            <div class="hint" data-i18n="curveHint">
+              Pair frequency at each merge step (log scale). Early merges combine the most frequent pairs.
+            </div>
+          </section>
+
+          <section class="card vocab-card">
+            <div class="card-head">
+              <h2 data-i18n="vocabulary">Vocabulary &amp; merge table</h2>
+              <input id="vocab-search" type="text" placeholder="Search tokens…" data-i18n-placeholder="search" />
+            </div>
+            <div id="vocab-table" class="vocab-table"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ===================== MODEL ===================== -->
+      <section class="view hidden" id="view-model">
+        <div class="grid model-grid">
+          <section class="card">
+            <h2 data-i18n="promptTokens">Prompt → tokens</h2>
+            <textarea id="model-text" spellcheck="false" rows="3"></textarea>
+            <div id="model-tokens" class="token-strip"></div>
+            <dl class="kv" id="model-info"></dl>
+          </section>
+
+          <section class="card attention-card">
+            <div class="card-head">
+              <h2 data-i18n="attentionMaps">Causal attention maps</h2>
+              <div class="row tight">
+                <label class="field inline"
+                  ><span data-i18n="layer">Layer</span
+                  ><select id="layer"></select
+                ></label>
+                <label class="field inline"
+                  ><span data-i18n="head">Head</span
+                  ><select id="head"></select
+                ></label>
+                <label class="field inline"
+                  ><span data-i18n="view">View</span>
+                  <select id="attn-mode">
+                    <option value="single" data-i18n="singleHead">Single head</option>
+                    <option value="avg" data-i18n="avgHeads">Average of heads</option>
+                  </select></label
+                >
+              </div>
+            </div>
+            <div class="attn-layout">
+              <canvas id="attn" width="560" height="560"></canvas>
+              <div>
+                <h3 data-i18n="allHeads">All heads in this layer</h3>
+                <div id="head-grid" class="head-grid"></div>
+              </div>
+            </div>
+            <div class="hint" id="attn-tip" data-i18n="attnHint">
+              Rows are query tokens, columns are key tokens. Brighter cells mean stronger attention. Hover for values.
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 data-i18n="nextToken">Next-token prediction</h2>
+            <div id="prob-bars"></div>
+            <div class="hint" id="prob-info"></div>
+          </section>
+
+          <section class="card residual-card">
+            <div class="card-head">
+              <h2 data-i18n="residual">Residual stream &amp; activations</h2>
+              <label class="field inline"
+                ><span data-i18n="tensorSel">Tensor</span>
+                <select id="residual-select"></select
+              ></label>
+            </div>
+            <canvas id="residual" height="300"></canvas>
+            <div class="hint" data-i18n="residualHint">
+              Rows are tokens, columns are embedding dimensions. Colour shows the sign and magnitude of each value.
+            </div>
+          </section>
+
+          <section class="card">
+            <h2 data-i18n="similarity">Token embedding similarity</h2>
+            <canvas id="similarity" height="300"></canvas>
+            <div class="hint" data-i18n="similarityHint">
+              Cosine similarity between the learned input embeddings of the prompt tokens.
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ===================== GENERATION ===================== -->
+      <section class="view hidden" id="view-generate">
+        <div class="grid gen-grid">
+          <section class="card">
+            <h2 data-i18n="sampling">Sampling settings</h2>
+            <label class="field"
+              ><span data-i18n="prompt">Prompt</span><textarea id="gen-prompt" spellcheck="false" rows="3"></textarea>
+            </label>
+            <label class="field slider"
+              ><span data-i18n="temperature">Temperature</span
+              ><input id="temp" type="range" min="0.1" max="2" step="0.05" value="0.7" /><output id="temp-val"
+                >0.70</output
+              ></label
+            >
+            <label class="field slider"
+              ><span>Top-k</span><input id="topk" type="range" min="0" max="100" step="1" value="0" /><output
+                id="topk-val"
+                >off</output
+              ></label
+            >
+            <label class="field slider"
+              ><span>Top-p</span><input id="topp" type="range" min="0.1" max="1" step="0.05" value="0.95" /><output
+                id="topp-val"
+                >0.95</output
+              ></label
+            >
+            <label class="field slider"
+              ><span data-i18n="maxTokens">Max tokens</span
+              ><input id="gen-len" type="range" min="5" max="200" step="5" value="60" /><output id="gen-len-val"
+                >60</output
+              ></label
+            >
+            <div class="row">
+              <button id="gen-step" class="btn" data-i18n="stepToken">Step one token</button>
+              <button id="gen-run" class="btn primary" data-i18n="generateBtn">Generate</button>
+              <button id="gen-reset" class="btn" data-i18n="resetBtn">Reset</button>
+            </div>
+            <label class="field slider"
+              ><span data-i18n="seed">Seed</span><input id="gen-seed" type="number" value="1"
+            /></label>
+          </section>
+          <section class="card">
+            <h2 data-i18n="output">Generated text</h2>
+            <div id="gen-output" class="gen-output"></div>
+            <h3 data-i18n="stepDist">Distribution for the next token</h3>
+            <div id="gen-probs"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <span data-i18n="footer"
+        >Lexiscope implements byte-level BPE tokenization and a small GPT-style transformer (decoder-only large language
+        model architecture) from scratch in TypeScript. Everything runs locally in your browser.</span
+      >
+    </footer>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

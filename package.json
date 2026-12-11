@@ -1,0 +1,51 @@
+{
+  "name": "lexiscope",
+  "version": "0.1.0",
+  "description": "Interactive microscope for large language model internals: byte-level BPE tokenizer with animated merges, token embeddings, causal attention maps and next-token probabilities of a small GPT trained from scratch.",
+  "private": true,
+  "type": "module",
+  "author": "Ziyi Yang",
+  "license": "MIT",
+  "homepage": "https://ziyiyang2000.github.io/lexiscope/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ziyiyang2000/lexiscope.git"
+  },
+  "keywords": [
+    "llm",
+    "large-language-model",
+    "tokenizer",
+    "bpe",
+    "byte-pair-encoding",
+    "transformer",
+    "attention",
+    "embeddings",
+    "gpt",
+    "visualization",
+    "typescript"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit",
+    "screenshots": "node scripts/screenshots.mjs",
+    "train-model": "node scripts/train-model.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "eslint": "^10.16.0",
+    "playwright-core": "^1.66.0",
+    "prettier": "^3.10.2",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
