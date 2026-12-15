@@ -47,7 +47,7 @@ next-token probabilities of the bundled model.
 
 ### Generation
 
-- Autoregressive generation with temperature, top-k and top-p sampling, one token at a time or all at once; each generated token is coloured, and the distribution used for the next token is shown.
+- Autoregressive generation with temperature, top-k and top-p sampling, one token at a time or all at once; each generated token is coloured, and the distribution used for the next token is shown. Multi-byte characters that are split across byte tokens (Chinese, accents, emoji) are joined before display, so they are shown as characters rather than replacement characters.
 
 Also: bilingual UI (English / 中文), zero runtime dependencies, deployed to GitHub Pages by CI.
 

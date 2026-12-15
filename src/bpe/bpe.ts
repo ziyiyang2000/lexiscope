@@ -134,6 +134,51 @@ export class BPETokenizer {
     return new TextDecoder("utf-8").decode(this.decodeBytes(ids));
   }
 
+  /**
+   * Decode a token sequence for display while keeping token boundaries.
+   * A multi-byte character split across tokens is shown once, on the token that
+   * supplied its first byte, instead of as replacement characters on each byte.
+   * Bytes that do not form a complete character are shown as `\xNN` escapes.
+   * Tokens that only continue a character produce no piece of their own.
+   */
+  decodeTokenSpans(ids: ArrayLike<number>): { index: number; text: string }[] {
+    const bytes: number[] = [];
+    const owner: number[] = [];
+    for (let i = 0; i < ids.length; i++) {
+      const chunk = this.vocab[ids[i]!];
+      if (!chunk) throw new Error(`token id ${ids[i]} is outside the vocabulary`);
+      for (const b of chunk) {
+        bytes.push(b);
+        owner.push(i);
+      }
+    }
+    const pieces: { index: number; text: string }[] = [];
+    const push = (index: number, text: string) => {
+      const last = pieces[pieces.length - 1];
+      if (last && last.index === index) last.text += text;
+      else pieces.push({ index, text });
+    };
+    const escape = (b: number) => `\\x${b.toString(16).padStart(2, "0")}`;
+    let i = 0;
+    while (i < bytes.length) {
+      const lead = bytes[i]!;
+      const len = utf8Length(lead);
+      if (len === 1) {
+        push(owner[i]!, String.fromCharCode(lead));
+        i += 1;
+        continue;
+      }
+      if (len > 1 && validUtf8(bytes, i, len)) {
+        push(owner[i]!, new TextDecoder("utf-8").decode(Uint8Array.from(bytes.slice(i, i + len))));
+        i += len;
+        continue;
+      }
+      push(owner[i]!, escape(lead));
+      i += 1;
+    }
+    return pieces;
+  }
+
   /** Token text for display; invalid UTF-8 fragments are shown as byte escapes. */
   tokenText(id: number): string {
     const bytes = this.vocab[id]!;
@@ -252,4 +297,27 @@ export function trainBPE(text: string, opts: TrainOptions): BPETokenizer {
 /** GPT-2 style display: spaces shown as Ġ and line breaks as ↵. */
 export function displayToken(text: string): string {
   return text.replace(/ /g, "Ġ").replace(/\n/g, "↵").replace(/\t/g, "⇥");
+}
+
+function utf8Length(lead: number): number {
+  if (lead <= 0x7f) return 1;
+  if (lead >= 0xc2 && lead <= 0xdf) return 2;
+  if (lead >= 0xe0 && lead <= 0xef) return 3;
+  if (lead >= 0xf0 && lead <= 0xf4) return 4;
+  return 0;
+}
+
+function validUtf8(bytes: number[], i: number, len: number): boolean {
+  if (i + len > bytes.length) return false;
+  for (let k = 1; k < len; k++) {
+    const b = bytes[i + k]!;
+    if (b < 0x80 || b > 0xbf) return false;
+  }
+  const b1 = bytes[i + 1]!;
+  const lead = bytes[i]!;
+  if (lead === 0xe0 && b1 < 0xa0) return false;
+  if (lead === 0xed && b1 > 0x9f) return false;
+  if (lead === 0xf0 && b1 < 0x90) return false;
+  if (lead === 0xf4 && b1 > 0x8f) return false;
+  return true;
 }

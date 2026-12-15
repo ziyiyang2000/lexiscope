@@ -501,16 +501,15 @@ function renderGeneration() {
   const model = state.model;
   if (!tok || !model) return;
   const promptBytes = tok.decodeBytes(state.genIds.slice(0, state.genPromptLen));
-  const genBytes = tok.decodeBytes(state.genIds.slice(state.genPromptLen));
   const dec = new TextDecoder();
   const out = $("gen-output");
-  // Colour generated tokens individually.
+  // Colour generated tokens individually. Multi-byte characters split across
+  // tokens are joined first, so Chinese, accents and emoji stay readable.
   let html = `<span class="prompt">${esc(dec.decode(promptBytes))}</span>`;
   const genTokens = state.genIds.slice(state.genPromptLen);
-  genTokens.forEach((id, i) => {
-    html += `<span class="g" style="background:${TOKEN_COLORS[i % TOKEN_COLORS.length]}">${esc(tok.decode([id]))}</span>`;
-  });
-  void genBytes;
+  for (const span of tok.decodeTokenSpans(genTokens)) {
+    html += `<span class="g" style="background:${TOKEN_COLORS[span.index % TOKEN_COLORS.length]}">${esc(span.text)}</span>`;
+  }
   out.innerHTML = html;
   const dist = samplingDistribution(lastLogits(model, state.genIds), samplingOpts());
   probBars($("gen-probs"), dist, 8);

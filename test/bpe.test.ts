@@ -77,4 +77,27 @@ describe("BPE training and encoding", () => {
     expect(tok.tokenText(0xe8)).toMatch(/\\xe8/);
     expect(tok.tokenText(65)).toBe("A");
   });
+
+  it("joins multi-byte characters that span tokens for display", () => {
+    const bytes = new BPETokenizer();
+    const text = "大A🚀";
+    const ids = Array.from(new TextEncoder().encode(text));
+    expect(ids.map((id) => bytes.decode([id])).join("")).not.toBe(text);
+    const spans = bytes.decodeTokenSpans(ids);
+    expect(spans.map((s) => s.text).join("")).toBe(text);
+    expect(spans).toEqual([
+      { index: 0, text: "大" },
+      { index: 3, text: "A" },
+      { index: 4, text: "🚀" },
+    ]);
+  });
+
+  it("shows incomplete trailing bytes as escapes", () => {
+    const bytes = new BPETokenizer();
+    const ids = [0xe5, 0xa4]; // first two bytes of 大
+    expect(bytes.decodeTokenSpans(ids)).toEqual([
+      { index: 0, text: "\\xe5" },
+      { index: 1, text: "\\xa4" },
+    ]);
+  });
 });
